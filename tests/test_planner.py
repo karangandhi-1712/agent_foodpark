@@ -159,24 +159,44 @@ def test_budget_drops_drink_then_side(planner: Planner) -> None:
         item("Baby Corn 65", "90"),
         item("Lassi", "40"),
     ]
-    plan = planner.plan("lunch", menu, spend_limit=Decimal("280"))
+    plan = planner.plan("lunch", menu, spend_limit=Decimal("280"), trim=True)
     assert names(plan) == ["Paneer Biryani", "Baby Corn 65"]
 
-    plan = planner.plan("lunch", menu, spend_limit=Decimal("220"))
+    plan = planner.plan("lunch", menu, spend_limit=Decimal("220"), trim=True)
     assert names(plan) == ["Paneer Biryani"]
 
 
 def test_main_over_budget_skips_the_meal(planner: Planner) -> None:
     menu = [item("Paneer Biryani", "180"), item("Lassi", "40")]
-    plan = planner.plan("lunch", menu, spend_limit=Decimal("150"))
+    plan = planner.plan("lunch", menu, spend_limit=Decimal("150"), trim=True)
     assert plan.basket is None
     assert plan.reason == "over_budget"
+
+
+def test_fixed_basket_is_never_trimmed(planner: Planner) -> None:
+    menu = [
+        item("Paneer Biryani", "180"),
+        item("Baby Corn 65", "90"),
+        item("Lassi", "40"),
+    ]
+    # 310 total, limit 200: fixed mode must skip rather than drop the drink.
+    plan = planner.plan("lunch", menu, spend_limit=Decimal("200"), trim=False)
+    assert plan.basket is None
+    assert plan.reason == "over_budget"
+
+    plan = planner.plan("lunch", menu, spend_limit=Decimal("320"), trim=False)
+    assert names(plan) == ["Paneer Biryani", "Baby Corn 65", "Lassi"]
 
 
 def test_matching_normalizes_punctuation_and_case(planner: Planner) -> None:
     menu = [item("Veg. Biryani", "150"), item("LASSI", "40")]
     plan = planner.plan("lunch", menu, spend_limit=BIG)
     assert names(plan) == ["Veg. Biryani", "LASSI"]
+
+
+def test_prefs_disable_cap_and_trim_for_this_month(planner: Planner) -> None:
+    assert planner.prefs.daily_cap is False
+    assert planner.prefs.trim is False
 
 
 def test_normalize_strips_punctuation() -> None:

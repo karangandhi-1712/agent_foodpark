@@ -127,10 +127,17 @@ def main(argv: list[str] | None = None) -> int:
                 items = client.get_menu(meal.session, creds.internal_id, day)
                 balance, _ = client.get_balance(settings.reg_no)
                 days_left = calendar.monthrange(day.year, day.month)[1] - day.day + 1
-                daily_cap = args.limit if args.limit is not None else balance / days_left
+                if prefs.daily_cap:
+                    daily_cap = (
+                        args.limit if args.limit is not None else balance / days_left
+                    )
+                    cap_label = f"cap ₹{daily_cap:.2f}"
+                else:
+                    daily_cap = args.limit if args.limit is not None else balance
+                    cap_label = "cap off"
                 limit = min(daily_cap, balance)
                 plan = Planner(prefs).plan(args.meal, items, spend_limit=limit)
-                print(f"balance ₹{balance:.2f}  cap ₹{daily_cap:.2f}  limit ₹{limit:.2f}")
+                print(f"balance ₹{balance:.2f}  {cap_label}  limit ₹{limit:.2f}")
                 if plan.ok and plan.basket is not None:
                     if plan.basket.used_fallback:
                         print("using lunch fallback")

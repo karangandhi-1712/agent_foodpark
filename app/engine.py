@@ -373,13 +373,16 @@ class Engine:
         self, day: date, meal: str, menu: list[MenuItem], deadline: datetime | None = None
     ) -> str:
         balance, _ = self.client.get_balance(self.settings.reg_no)
-        cap = daily_cap(balance, day)
-        spent = self.state.daily_spend(day)
-        remaining = max(cap - spent, Decimal("0"))
-        limit = min(remaining, balance)
+        if self.planner.prefs.daily_cap:
+            cap = daily_cap(balance, day)
+            spent = self.state.daily_spend(day)
+            remaining = max(cap - spent, Decimal("0"))
+            limit = min(remaining, balance)
+        else:
+            limit = balance
         if limit <= 0:
-            self.state.record_status(day, meal, "skipped", "daily cap reached")
-            self.notifier.send(f"{meal}: daily cap reached, skipping.")
+            self.state.record_status(day, meal, "skipped", "no balance")
+            self.notifier.send(f"{meal}: no balance available, skipping.")
             return "done"
 
         plan = self.planner.plan(meal, menu, spend_limit=limit)

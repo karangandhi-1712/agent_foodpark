@@ -61,6 +61,18 @@ Never commit `.env`. It is already in `.gitignore` and `.dockerignore`.
 Edit `config/prefs.yaml` for ranked items. Edit `config/overrides.yaml` for
 holidays, working days, paused days and skipped meals.
 
+The `budget` block in `prefs.yaml` controls the cap. It is currently:
+
+```yaml
+budget:
+  daily_cap: false   # no balance/days-left cap this month
+  trim: false        # never drop items to fit a budget
+```
+
+With `trim: false` a basket is all-or-nothing: if the balance cannot cover it,
+the meal is skipped and you are told. Set both back to `true` to restore the
+daily cap and item trimming.
+
 First live menu capture, once the caterer publishes:
 
 ```bash

@@ -45,6 +45,8 @@ class MealPref:
 class Preferences:
     match: str
     meals: dict[str, MealPref]
+    daily_cap: bool = True
+    trim: bool = True
 
     def meal(self, name: str) -> MealPref:
         try:
@@ -58,6 +60,7 @@ def load_preferences(path: str | Path) -> Preferences:
     match = str(raw.get("match") or "casefold_substring")
     if match != "casefold_substring":
         raise ValueError(f"unsupported match mode: {match}")
+    budget = raw.get("budget") or {}
 
     meals: dict[str, MealPref] = {}
     for name, meal_raw in (raw.get("meals") or {}).items():
@@ -94,7 +97,12 @@ def load_preferences(path: str | Path) -> Preferences:
             fallback=fallback,
         )
 
-    return Preferences(match=match, meals=meals)
+    return Preferences(
+        match=match,
+        meals=meals,
+        daily_cap=bool(budget.get("daily_cap", True)),
+        trim=bool(budget.get("trim", True)),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,9 +163,12 @@ class Planner:
         menu: Iterable[MenuItem],
         *,
         spend_limit: Decimal,
+        trim: bool | None = None,
     ) -> Plan:
         meal = self.prefs.meal(meal_name)
         items = [item for item in menu if item.available]
+        if trim is None:
+            trim = self.prefs.trim
 
         primary = self._plan_slots(meal, items)
         has_main = primary is not None and any(line.slot == "main" for line in primary[0])
@@ -180,7 +191,9 @@ class Planner:
         if not lines:
             return Plan(None, reason="nothing_available")
 
-        trimmed = self._fit_to_limit(lines, spend_limit)
+        trimmed = self._fit_to_limit(lines, spend_limit) if trim else (
+            lines if sum((line.amount for line in lines), Decimal("0")) <= spend_limit else None
+        )
         if trimmed is None:
             return Plan(None, reason="over_budget")
         if not trimmed:

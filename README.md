@@ -87,7 +87,8 @@ tests/            contract tests against mocked worker responses
 
 - One order per meal session. After a successful payment the session is closed.
 - No substitutions outside the configured item names.
-- Daily cap = remaining balance / days left in the month.
+- Budget cap is configurable in `config/prefs.yaml`. It is currently **off**:
+  the basket is fixed and a meal is skipped only if the balance cannot cover it.
 - Pilot mode asks for approval before every payment; `/auto` switches to auto.
 - Never re-insert after a payment failure, only retry payment.
 - Dedupe on `date + meal`, restart-safe via SQLite.

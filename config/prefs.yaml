@@ -5,6 +5,12 @@
 
 match: casefold_substring
 
+# This month: no daily cap, and never trim items to fit a budget.
+# The basket is fixed; if the balance cannot cover it, the meal is skipped.
+budget:
+  daily_cap: false
+  trim: false
+
 meals:
   breakfast:
     session: 1
