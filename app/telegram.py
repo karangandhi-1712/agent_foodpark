@@ -360,6 +360,7 @@ class TelegramBot:
         self._stop.set()
 
     def _loop(self) -> None:
+        log.info("telegram bot thread started")
         while not self._stop.is_set():
             try:
                 updates = self.client.get_updates(self._offset, timeout=25)
@@ -367,6 +368,8 @@ class TelegramBot:
                 log.warning("getUpdates failed: %s", exc)
                 self._sleep(3)
                 continue
+            if updates:
+                log.info("received %d update(s)", len(updates))
             for update in updates:
                 self._offset = max(self._offset, int(update["update_id"]) + 1)
                 try:
@@ -438,6 +441,7 @@ class TelegramBot:
         command, _, argument = text.partition(" ")
         command = command.split("@", 1)[0].lower()
         argument = argument.strip()
+        log.info("command %s from %s", command, chat_id)
 
         if command == "/start":
             self.client.send_message(

@@ -4,6 +4,7 @@ import argparse
 import calendar
 import json
 import logging
+import os
 import sys
 from datetime import date, datetime
 from decimal import Decimal
@@ -69,10 +70,13 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--auto", action="store_true", help="skip approval, pay immediately")
 
     args = parser.parse_args(argv)
+    level = "DEBUG" if args.verbose else os.getenv("LOG_LEVEL", "INFO").upper()
     logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.WARNING,
-        format="%(levelname)s %(name)s: %(message)s",
+        level=level,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     settings = load_settings()
     if not settings.has_telegram:
