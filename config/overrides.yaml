@@ -1,0 +1,16 @@
+# Manual overrides. Keep lists sorted, one date per line.
+
+# Days that follow weekend timings regardless of weekday.
+holidays: []
+#  - 2026-12-25
+
+# Force weekday timings on a specific date (overrides a holiday entry).
+working_days: []
+
+# Meals to skip entirely, ISO date + meal name.
+skipped: []
+#  - date: 2026-12-15
+#    meal: dinner
+
+# Days on which the agent must not order at all.
+paused_days: []

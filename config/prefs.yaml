@@ -1,0 +1,83 @@
+# Ranked preference lists. Ordering is strict: only these names, no substitutions.
+# Matching is case-insensitive substring against the live menu name, so
+# "Baby Corn 65" and "baby corn 65" both hit. Exact ids get pinned after the
+# first live menu dump.
+
+match: casefold_substring
+
+meals:
+  breakfast:
+    session: 1
+    require_main: true
+    slots:
+      main:
+        pick: one
+        ranked:
+          - paneer paratha
+          - aloo paratha
+          - plain dosa
+      drink:
+        pick: one
+        ranked:
+          - tea
+
+  lunch:
+    session: 2
+    require_main: true
+    slots:
+      main:
+        pick: one
+        ranked:
+          - paneer biryani
+          - veg biryani
+      side:
+        pick: one
+        ranked:
+          - baby corn 65
+          - aloo 65
+      drink:
+        pick: one
+        ranked:
+          - lassi
+    # If neither biryani is available, try this basket instead.
+    # plain rice and paneer chatpata are required; butter phulka is optional.
+    # When the fallback fires, side and drink from the primary basket are excluded.
+    fallback:
+      when: main_unavailable
+      exclude_other_slots: true
+      required:
+        - plain rice
+        - paneer chatpata
+      optional:
+        - butter phulka
+
+  snacks:
+    session: 3
+    require_main: true
+    slots:
+      main:
+        pick: one
+        ranked:
+          - yellow pudding cake
+      side:
+        pick: one
+        ranked:
+          - dahi samosa
+      drink:
+        pick: one
+        ranked:
+          - tea
+
+  dinner:
+    session: 4
+    require_main: true
+    slots:
+      main:
+        pick: one
+        ranked:
+          - paneer dosa
+          - paneer chatpata
+      side:
+        pick: one
+        ranked:
+          - butter phulka

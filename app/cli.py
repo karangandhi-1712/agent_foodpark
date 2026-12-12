@@ -1,0 +1,118 @@
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from datetime import date, datetime
+
+from .client import FoodParkClient, FoodParkError
+from .config import load_settings
+from .models import MenuItem
+
+
+def _print_menu(items: list[MenuItem], session: int, day: date) -> None:
+    print(f"Session {session} menu for {day.isoformat()} - {len(items)} item(s)")
+    if not items:
+        print("  (no rows returned; window closed or nothing offered yet)")
+        return
+    width = max((len(item.name) for item in items), default=10)
+    for item in sorted(items, key=lambda i: (not i.available, i.name.lower())):
+        state = "AVAILABLE" if item.available else "sold out"
+        print(
+            f"  {item.name[:width]:<{width}}  ₹{item.price:>7.2f}  "
+            f"{state:<10} {item.stock_label:<12} "
+            f"pid={item.item_id} sku={item.sku_id} tb={item.table}"
+        )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="foodpark", description="FoodParkCC agent CLI")
+    parser.add_argument("-v", "--verbose", action="store_true")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("login", help="validate credentials and show the internal id")
+
+    p_balance = sub.add_parser("balance", help="show the current credit balance")
+    p_balance.add_argument("--json", action="store_true")
+
+    p_menu = sub.add_parser("menu", help="dump a session menu with stock state")
+    p_menu.add_argument(
+        "--session", type=int, default=None, help="1 breakfast, 2 lunch, 3 snacks, 4 dinner"
+    )
+    p_menu.add_argument("--date", type=date.fromisoformat, default=None)
+    p_menu.add_argument("--json", action="store_true")
+
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.WARNING,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
+
+    settings = load_settings()
+    if not settings.has_telegram:
+        print("warning: TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set", file=sys.stderr)
+
+    try:
+        with FoodParkClient(settings.base_url) as client:
+            creds = client.login(settings.reg_no, settings.pin)
+
+            if args.command == "login":
+                print(f"logged in as {creds.name} (internal id {creds.internal_id})")
+                return 0
+
+            if args.command == "balance":
+                bal, name = client.get_balance(settings.reg_no)
+                if args.json:
+                    print(json.dumps({"balance": str(bal), "name": name}))
+                else:
+                    print(f"{name or creds.name}: ₹{bal:,.2f}")
+                return 0
+
+            if args.command == "menu":
+                session = args.session or _session_for(datetime.now(settings.tz))
+                day = args.date or datetime.now(settings.tz).date()
+                items = client.get_menu(session, creds.internal_id, day)
+                if args.json:
+                    print(
+                        json.dumps(
+                            [
+                                {
+                                    "id": i.item_id,
+                                    "name": i.name,
+                                    "price": str(i.price),
+                                    "stock": i.stock,
+                                    "sku": i.sku_id,
+                                    "tb": i.table,
+                                    "stall": i.stall,
+                                }
+                                for i in items
+                            ],
+                            indent=2,
+                        )
+                    )
+                else:
+                    _print_menu(items, session, day)
+                return 0
+    except FoodParkError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        if exc.body:
+            print(f"body: {exc.body}", file=sys.stderr)
+        return 2
+
+    return 1
+
+
+def _session_for(now: datetime) -> int:
+    hour = now.hour
+    if hour < 11:
+        return 1
+    if hour < 15:
+        return 2
+    if hour < 18:
+        return 3
+    return 4
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
