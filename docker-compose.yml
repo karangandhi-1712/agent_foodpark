@@ -1,0 +1,19 @@
+services:
+  agent:
+    build: .
+    image: agent_foodpark:latest
+    container_name: agent_foodpark
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file:
+      - .env
+    environment:
+      FOODPARK_TZ: Asia/Kolkata
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

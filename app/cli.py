@@ -10,11 +10,17 @@ from decimal import Decimal
 
 from .client import FoodParkClient, FoodParkError
 from .config import PROJECT_ROOT, load_settings
-from .engine import AutoApprover, ConsoleApprover, ConsoleNotifier, Engine
+from .engine import AutoApprover, ConsoleApprover, ConsoleNotifier, Engine, ModeApprover
 from .models import MenuItem
 from .planner import Planner, basket_summary, load_preferences
 from .schedule import load_overrides
 from .state import State
+from .telegram import (
+    TelegramApprover,
+    TelegramBot,
+    TelegramClient,
+    TelegramNotifier,
+)
 
 
 def _print_menu(items: list[MenuItem], session: int, day: date) -> None:
@@ -137,26 +143,60 @@ def main(argv: list[str] | None = None) -> int:
                 prefs = load_preferences(PROJECT_ROOT / "config" / "prefs.yaml")
                 overrides = load_overrides(PROJECT_ROOT / "config" / "overrides.yaml")
                 state = State(PROJECT_ROOT / "data" / "foodpark.db")
-                approver = (
-                    AutoApprover()
-                    if args.auto or settings.mode == "AUTO"
-                    else ConsoleApprover()
-                )
+
+                tg_client: TelegramClient | None = None
+                bot: TelegramBot | None = None
+                if settings.has_telegram:
+                    tg_client = TelegramClient(settings.telegram_bot_token)
+                    notifier = TelegramNotifier(tg_client, settings.telegram_chat_id)
+                    pilot = TelegramApprover(
+                        tg_client, settings.telegram_chat_id, state, tz=settings.tz
+                    )
+                    approver = ModeApprover(
+                        state=state,
+                        auto=AutoApprover(),
+                        pilot=pilot,
+                        default_mode=settings.mode,
+                    )
+                else:
+                    print("telegram not configured; using console approvals", file=sys.stderr)
+                    notifier = ConsoleNotifier()
+                    approver = (
+                        AutoApprover()
+                        if args.auto or settings.mode == "AUTO"
+                        else ConsoleApprover()
+                    )
+
                 engine = Engine(
                     client=client,
                     planner=Planner(prefs),
                     state=state,
                     settings=settings,
                     overrides=overrides,
-                    notifier=ConsoleNotifier(),
+                    notifier=notifier,
                     approver=approver,
                     creds=creds,
                 )
+                if tg_client is not None:
+                    bot = TelegramBot(
+                        client=tg_client,
+                        chat_id=settings.telegram_chat_id,
+                        state=state,
+                        engine=engine,
+                        prefs=prefs,
+                        settings=settings,
+                    )
+                    bot.start()
+
                 print("scheduler started; ctrl-c to stop")
                 try:
                     engine.run_forever()
                 except KeyboardInterrupt:
                     engine.stop()
+                    if bot:
+                        bot.stop()
+                    if tg_client:
+                        tg_client.close()
                 return 0
     except FoodParkError as exc:
         print(f"error: {exc}", file=sys.stderr)

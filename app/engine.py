@@ -80,6 +80,28 @@ class AutoApprover:
         return Approval(Decision.APPROVE)
 
 
+class ModeApprover:
+    """Reads the live mode from state so /auto and /pilot take effect at once."""
+
+    def __init__(
+        self,
+        *,
+        state: State,
+        auto: Approver,
+        pilot: Approver,
+        default_mode: str = "PILOT",
+    ) -> None:
+        self.state = state
+        self.auto = auto
+        self.pilot = pilot
+        self.default_mode = default_mode
+
+    def ask(self, **kwargs: Any) -> Approval:
+        mode = self.state.get_kv("mode") or self.default_mode
+        approver = self.auto if mode.upper() == "AUTO" else self.pilot
+        return approver.ask(**kwargs)
+
+
 class ConsoleNotifier:
     def send(self, text: str) -> None:
         print(f"[notify] {text}")
@@ -175,6 +197,9 @@ class Engine:
     def tick(self) -> None:
         now = self._clock()
         day = now.date()
+        self._heartbeat()
+        if self.state.get_kv(f"paused:{day.isoformat()}") == "1":
+            return
         kind = self.kind(day)
 
         if self.overrides.is_paused(day):
@@ -201,8 +226,24 @@ class Engine:
     # ------------------------------------------------------------------- state
 
     def kind(self, day: date) -> DayKind:
-        forced = self.state.get_kv(f"forced:{day.isoformat()}")
+        iso = day.isoformat()
+        if self.state.get_kv(f"normal:{iso}") == "1":
+            return DayKind.WEEKDAY
+        if self.state.get_kv(f"holiday:{iso}") == "1":
+            return DayKind.HOLIDAY
+        forced = self.state.get_kv(f"forced:{iso}")
         return kind_for(day, self.overrides, forced)
+
+    def order_now(self, meal: str) -> str:
+        """Manual /order: skip the window, ask approval, then execute."""
+        from datetime import timedelta
+
+        now = self._clock()
+        day = now.date()
+        kind = self.kind(day)
+        internal_id = self.creds.internal_id if self.creds else ""
+        menu = self.client.get_menu(window_for_meal(kind, meal).session, internal_id, day)
+        return self._prepare(day, meal, menu, deadline=now + timedelta(minutes=10))
 
     def _windows(self, kind: DayKind):
         from .schedule import windows_for
@@ -328,7 +369,9 @@ class Engine:
 
     # ----------------------------------------------------------------- planner
 
-    def _prepare(self, day: date, meal: str, menu: list[MenuItem]) -> str:
+    def _prepare(
+        self, day: date, meal: str, menu: list[MenuItem], deadline: datetime | None = None
+    ) -> str:
         balance, _ = self.client.get_balance(self.settings.reg_no)
         cap = daily_cap(balance, day)
         spent = self.state.daily_spend(day)
@@ -345,7 +388,8 @@ class Engine:
             return plan.reason
 
         basket = plan.basket
-        deadline = window_deadline(self._clock(), self.kind(day), meal)
+        if deadline is None:
+            deadline = window_deadline(self._clock(), self.kind(day), meal)
 
         while True:
             approval = self.approver.ask(
@@ -501,6 +545,13 @@ class Engine:
             self.state.set_kv(f"balance:{self._clock().date().isoformat()}", str(balance))
         except FoodParkError as exc:
             log.warning("balance check failed: %s", exc)
+
+    def _heartbeat(self) -> None:
+        try:
+            path = self.state.path.parent / "heartbeat"
+            path.write_text(str(int(time_module.time())), encoding="utf-8")
+        except OSError as exc:
+            log.warning("heartbeat write failed: %s", exc)
 
 
 def _seconds(value: float):

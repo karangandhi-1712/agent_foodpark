@@ -234,3 +234,11 @@ class State:
                 (day.isoformat(), meal.casefold()),
             ).fetchone()
         return str(row["status"]) if row else None
+
+    def set_approval_status(self, day: date, meal: str, status: str) -> None:
+        now = datetime.now().isoformat(timespec="seconds")
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE approvals SET status = ?, updated_at = ? WHERE day = ? AND meal = ?",
+                (status, now, day.isoformat(), meal.casefold()),
+            )

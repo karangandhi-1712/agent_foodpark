@@ -16,8 +16,8 @@ with the order QR.
 | P1 | Worker API client + CLI (`login`, `balance`, `menu`) | done |
 | P2 | Basket planner, rank matching, budget cap | done |
 | P3 | Scheduler, meal windows, holiday logic, SQLite state | done |
-| P4 | Telegram bot: receipts, pilot approvals, reminders | next |
-| P5 | Docker Compose, deploy docs, end-to-end dry run | planned |
+| P4 | Telegram bot: receipts, pilot approvals, reminders | done |
+| P5 | Docker Compose, deploy docs, live dry run | docs done, live run pending |
 
 ## How ordering works
 
@@ -52,6 +52,17 @@ cp .env.example .env      # fill FOODPARK_REG_NO and FOODPARK_PIN
 `menu` prints every row with price, stock state and the ids the order payload
 needs. Run it once per session to capture exact item names before ranking them
 in `config/prefs.yaml`.
+
+## Run with Docker
+
+```bash
+cp .env.example .env && chmod 600 .env   # fill reg no, PIN, Telegram token and chat id
+docker compose up -d --build
+docker compose logs -f
+```
+
+Pilot mode asks for approval on Telegram before every payment. Send `/auto` to
+switch to fully automatic. Full VM steps: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Tests
 
