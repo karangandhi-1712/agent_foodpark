@@ -15,8 +15,8 @@ with the order QR.
 |---|---|---|
 | P1 | Worker API client + CLI (`login`, `balance`, `menu`) | done |
 | P2 | Basket planner, rank matching, budget cap | done |
-| P3 | Scheduler, meal windows, holiday logic, SQLite state | next |
-| P4 | Telegram bot: receipts, pilot approvals, reminders | planned |
+| P3 | Scheduler, meal windows, holiday logic, SQLite state | done |
+| P4 | Telegram bot: receipts, pilot approvals, reminders | next |
 | P5 | Docker Compose, deploy docs, end-to-end dry run | planned |
 
 ## How ordering works
@@ -67,7 +67,7 @@ The plugin-autoload switch avoids unrelated ROS pytest plugins on this host.
 app/client.py     worker endpoints, parsing, error handling
 app/config.py     env settings
 app/models.py     menu item, credentials, money and date helpers
-app/cli.py        login / balance / menu
+app/cli.py        login / balance / menu / plan / run
 config/prefs.yaml ranked preference lists (edit this)
 tests/            contract tests against mocked worker responses
 ```

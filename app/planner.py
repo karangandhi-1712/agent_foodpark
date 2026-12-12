@@ -143,6 +143,12 @@ class Planner:
     def __init__(self, prefs: Preferences) -> None:
         self.prefs = prefs
 
+    def pick_main(self, meal_name: str, menu: Iterable[MenuItem]) -> MenuItem | None:
+        """The top-ranked available main, used to decide when a meal triggers."""
+        meal = self.prefs.meal(meal_name)
+        items = [item for item in menu if item.available]
+        return self._pick(meal.slots["main"].ranked, items, set())
+
     def plan(
         self,
         meal_name: str,

@@ -10,8 +10,11 @@ from decimal import Decimal
 
 from .client import FoodParkClient, FoodParkError
 from .config import PROJECT_ROOT, load_settings
+from .engine import AutoApprover, ConsoleApprover, ConsoleNotifier, Engine
 from .models import MenuItem
 from .planner import Planner, basket_summary, load_preferences
+from .schedule import load_overrides
+from .state import State
 
 
 def _print_menu(items: list[MenuItem], session: int, day: date) -> None:
@@ -55,6 +58,9 @@ def main(argv: list[str] | None = None) -> int:
         help="override the daily cap (default: balance / days left this month)",
     )
     p_plan.add_argument("--date", type=date.fromisoformat, default=None)
+
+    p_run = sub.add_parser("run", help="start the scheduler (foreground)")
+    p_run.add_argument("--auto", action="store_true", help="skip approval, pay immediately")
 
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -125,6 +131,32 @@ def main(argv: list[str] | None = None) -> int:
                     print(basket_summary(plan.basket))
                 else:
                     print(f"no basket: {plan.reason}")
+                return 0
+
+            if args.command == "run":
+                prefs = load_preferences(PROJECT_ROOT / "config" / "prefs.yaml")
+                overrides = load_overrides(PROJECT_ROOT / "config" / "overrides.yaml")
+                state = State(PROJECT_ROOT / "data" / "foodpark.db")
+                approver = (
+                    AutoApprover()
+                    if args.auto or settings.mode == "AUTO"
+                    else ConsoleApprover()
+                )
+                engine = Engine(
+                    client=client,
+                    planner=Planner(prefs),
+                    state=state,
+                    settings=settings,
+                    overrides=overrides,
+                    notifier=ConsoleNotifier(),
+                    approver=approver,
+                    creds=creds,
+                )
+                print("scheduler started; ctrl-c to stop")
+                try:
+                    engine.run_forever()
+                except KeyboardInterrupt:
+                    engine.stop()
                 return 0
     except FoodParkError as exc:
         print(f"error: {exc}", file=sys.stderr)
