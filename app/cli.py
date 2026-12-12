@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import argparse
+import calendar
 import json
 import logging
 import sys
 from datetime import date, datetime
+from decimal import Decimal
 
 from .client import FoodParkClient, FoodParkError
-from .config import load_settings
+from .config import PROJECT_ROOT, load_settings
 from .models import MenuItem
+from .planner import Planner, basket_summary, load_preferences
 
 
 def _print_menu(items: list[MenuItem], session: int, day: date) -> None:
@@ -42,6 +45,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_menu.add_argument("--date", type=date.fromisoformat, default=None)
     p_menu.add_argument("--json", action="store_true")
+
+    p_plan = sub.add_parser("plan", help="build a basket for a meal without ordering")
+    p_plan.add_argument("meal", choices=["breakfast", "lunch", "snacks", "dinner"])
+    p_plan.add_argument(
+        "--limit",
+        type=Decimal,
+        default=None,
+        help="override the daily cap (default: balance / days left this month)",
+    )
+    p_plan.add_argument("--date", type=date.fromisoformat, default=None)
 
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -93,6 +106,25 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 else:
                     _print_menu(items, session, day)
+                return 0
+
+            if args.command == "plan":
+                prefs = load_preferences(PROJECT_ROOT / "config" / "prefs.yaml")
+                meal = prefs.meal(args.meal)
+                day = args.date or datetime.now(settings.tz).date()
+                items = client.get_menu(meal.session, creds.internal_id, day)
+                balance, _ = client.get_balance(settings.reg_no)
+                days_left = calendar.monthrange(day.year, day.month)[1] - day.day + 1
+                daily_cap = args.limit if args.limit is not None else balance / days_left
+                limit = min(daily_cap, balance)
+                plan = Planner(prefs).plan(args.meal, items, spend_limit=limit)
+                print(f"balance ₹{balance:.2f}  cap ₹{daily_cap:.2f}  limit ₹{limit:.2f}")
+                if plan.ok and plan.basket is not None:
+                    if plan.basket.used_fallback:
+                        print("using lunch fallback")
+                    print(basket_summary(plan.basket))
+                else:
+                    print(f"no basket: {plan.reason}")
                 return 0
     except FoodParkError as exc:
         print(f"error: {exc}", file=sys.stderr)

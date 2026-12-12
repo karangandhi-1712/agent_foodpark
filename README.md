@@ -14,8 +14,8 @@ with the order QR.
 | Part | Scope | State |
 |---|---|---|
 | P1 | Worker API client + CLI (`login`, `balance`, `menu`) | done |
-| P2 | Basket planner, rank matching, budget cap | next |
-| P3 | Scheduler, meal windows, holiday logic, SQLite state | planned |
+| P2 | Basket planner, rank matching, budget cap | done |
+| P3 | Scheduler, meal windows, holiday logic, SQLite state | next |
 | P4 | Telegram bot: receipts, pilot approvals, reminders | planned |
 | P5 | Docker Compose, deploy docs, end-to-end dry run | planned |
 
@@ -46,6 +46,7 @@ cp .env.example .env      # fill FOODPARK_REG_NO and FOODPARK_PIN
 .venv/bin/python -m app.cli login
 .venv/bin/python -m app.cli balance
 .venv/bin/python -m app.cli menu --session 2
+.venv/bin/python -m app.cli plan lunch      # preview a basket, no order
 ```
 
 `menu` prints every row with price, stock state and the ids the order payload
