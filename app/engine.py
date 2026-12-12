@@ -186,6 +186,7 @@ class Engine:
         creds = self.creds or self.client.login(self.settings.reg_no, self.settings.pin)
         self.creds = creds
         self._log_balance("startup")
+        self._announce_startup()
         while not self._stop.is_set():
             try:
                 self.tick()
@@ -193,6 +194,24 @@ class Engine:
                 log.exception("tick failed")
                 self.notifier.send(f"agent error: {exc}")
             self._stop.wait(5)
+
+    def _announce_startup(self) -> None:
+        day = self._clock().date().isoformat()
+        if self.state.get_kv(f"started:{day}"):
+            return
+        self.state.set_kv(f"started:{day}", "1")
+        try:
+            balance, _ = self.client.get_balance(self.settings.reg_no)
+        except FoodParkError:
+            balance = None
+        mode = self.state.get_kv("mode") or self.settings.mode
+        kind = self.kind(self._clock().date()).value
+        text = (
+            f"<b>FoodPark agent started</b>\n"
+            f"Mode <b>{mode}</b>, day type <b>{kind}</b>\n"
+            + (f"Balance ₹{balance:,.2f}" if balance is not None else "Balance unavailable")
+        )
+        self.notifier.send(text)
 
     def tick(self) -> None:
         now = self._clock()
