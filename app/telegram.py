@@ -442,7 +442,7 @@ class TelegramBot:
         if command == "/start":
             self.client.send_message(
                 chat_id,
-                f"FoodPark agent online.\nYour chat id is <code>{chat_id}</code>.",
+                "FoodPark agent online. Send /status for today's state.",
             )
         elif command == "/status":
             self.client.send_message(chat_id, self._status_text())
