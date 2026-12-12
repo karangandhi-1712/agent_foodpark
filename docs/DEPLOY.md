@@ -134,3 +134,21 @@ Back up `data/foodpark.db` and `config/` before upgrades.
 - Stock changes after approval: re-baskets and asks again.
 - Worker unreachable: backs off to 30s and keeps trying until the window closes.
 - Credentials rejected at boot: orders halt, Telegram alerts.
+
+## Troubleshooting
+
+`sqlite3.OperationalError: unable to open database file` on first start means
+the `data` directory is owned by a different uid than the container user (1000):
+
+```bash
+sudo chown -R 1000:1000 data
+docker compose restart
+```
+
+Check the heartbeat (healthcheck reads it):
+
+```bash
+date +%s; cat data/heartbeat
+```
+
+The two numbers should be within 180 seconds of each other.
